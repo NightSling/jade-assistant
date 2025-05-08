@@ -1,0 +1,6 @@
+[Jade]
+entry_point = "./cmd/jade/main.go"
+output = "./out/jade"
+
+[SOLUTION]
+executable = "./out/jade"
