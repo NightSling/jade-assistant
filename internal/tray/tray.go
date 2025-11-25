@@ -5,40 +5,49 @@ import (
 	"os"
 	"syscall"
 
-	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/driver/desktop"
 	"github.com/NightSling/JadeAssistant/internal/embed"
+	"github.com/getlantern/systray"
 )
 
-func SetupTray(desk desktop.App, toggleWindow func()) {
-	menu := readyMenu(toggleWindow)
-	desk.SetSystemTrayMenu(menu)
-	desk.SetSystemTrayIcon(fyne.NewStaticResource("icon.png", embed.IconData))
-}
+func SetupTray(toggleWindow func()) {
+	systray.SetIcon(embed.IconData)
+	systray.SetTitle("Jade Beauty")
+	systray.SetTooltip("Click to open Jade Assistant Settings.")
+	trigger := systray.AddMenuItem("Trigger", "Trigger the assistant")
+	settings := systray.AddMenuItem("Settings", "Open settings")
+	systray.AddSeparator()
 
-func readyMenu(toggleWindow func()) *fyne.Menu {
-	menu := fyne.NewMenu("Jade Assistant",
-		fyne.NewMenuItem("Trigger", func() {
-			fmt.Println("Triggering the assistant...")
-		}),
-		fyne.NewMenuItem("Settings", func() {
-			toggleWindow()
-		}),
-		fyne.NewMenuItemSeparator(),
-		fyne.NewMenuItem("Quit", func() {
-			fmt.Println("Sending SIGTERM to self...")
+	quit := systray.AddMenuItem("Quit", "Close the assistant")
 
-			p, err := os.FindProcess(os.Getpid())
-			if err != nil {
-				fmt.Println("Error finding process:", err)
-				return
+	go func() {
+		for {
+			select {
+			case <-quit.ClickedCh:
+				systray.Quit()
+				fmt.Println("Sending SIGTERM to self...")
+
+				p, err := os.FindProcess(os.Getpid())
+				if err != nil {
+					fmt.Println("Error finding process:", err)
+					return
+				}
+
+				err = p.Signal(syscall.SIGTERM)
+				if err != nil {
+					fmt.Println("Error sending signal:", err)
+				}
+			case <-trigger.ClickedCh:
+				fmt.Println("Triggering the assistant...")
+				p, err := os.FindProcess(os.Getpid())
+				if err != nil {
+					return
+				}
+				err = p.Signal(syscall.SIGUSR1)
+			case <-settings.ClickedCh:
+				toggleWindow()
 			}
+		}
+	}()
 
-			err = p.Signal(syscall.SIGTERM)
-			if err != nil {
-				fmt.Println("Error sending signal:", err)
-			}
-		}))
-
-	return menu
+	systray.Run(func() {}, func() {})
 }
